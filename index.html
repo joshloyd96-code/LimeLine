@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limeline</title>
+<meta name="description" content="Limeline: the fastest way across London when a Lime bike can cover part of the journey.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMEEzRDIyIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTc5MDJGIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg5IDkpIHNjYWxlKC43MikiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzhGRTMxRiIgc3Ryb2tlLXdpZHRoPSI3IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNvbG9yPSIjOEZFMzFGIj48cGF0aCBkPSJNMTcgMTMgTDE3IDM5IFExNyA0NyAyNSA0NyBMNDcgNDciLz48Y2lyY2xlIGN4PSIxNyIgY3k9IjEzIiByPSI1IiBmaWxsPSIjMEY0QTI4Ii8+PGNpcmNsZSBjeD0iMTciIGN5PSIzMCIgcj0iMyIgZmlsbD0iY3VycmVudENvbG9yIiBzdHJva2U9Im5vbmUiLz48Y2lyY2xlIGN4PSI0NyIgY3k9IjQ3IiByPSI4IiBmaWxsPSIjMEY0QTI4Ii8+PGNpcmNsZSBjeD0iNDciIGN5PSI0NyIgcj0iMy4yIiBmaWxsPSJjdXJyZW50Q29sb3IiIHN0cm9rZT0ibm9uZSIvPjwvZz48L3N2Zz4=">
+<meta name="theme-color" content="#0F5E2E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* Layout: planner + ranked routes in a left column, map fills the right; stacks on phones. */
+:root{
+  /* LimeLine brand: deep greens with a lime highlight, Inter extra bold for the wordmark and headings */
+  --bg:#EFF2EE; --surface:#FFFFFF; --ink:#0A3D22; --muted:#566B5C; --rule:#DCE4DC;
+  --lime:#8FE31F; --lime-ink:#0A3D22; --green:#17902F; --warn:#A33A00;
+  --display:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#08200F; --surface:#0E2F1B; --ink:#EAF5E6; --muted:#9DB8A5; --rule:#1F4A32;
+  --green:#8FE31F; --warn:#FF9A66; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--body)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:minmax(340px,440px) 1fr;height:100%}
+.side{display:flex;flex-direction:column;gap:16px;padding:20px;overflow-y:auto;border-right:1px solid var(--rule)}
+#map{height:100%;min-height:320px;background:var(--rule)}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr;height:auto}
+  .side{border-right:0;overflow:visible}
+  #map{height:60vh;order:2}
+}
+
+header{display:flex;align-items:center;gap:12px;padding:16px 18px;border-radius:14px;color:#8FE31F;
+  background:linear-gradient(135deg,#0A3D22 0%,#0F5E2E 55%,#17902F 100%)}
+header svg{width:38px;height:38px;flex:none}
+h1{font:800 32px/1 var(--display);letter-spacing:-.04em;margin:0;color:#8FE31F}
+h1 span{color:#fff}
+
+form{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:14px}
+.field{position:relative;display:flex;flex-direction:column;gap:4px}
+label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+input[type=text],input[type=number],input[type=password],select{
+  width:100%;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--bg)}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.row>*{flex:1 1 120px;min-width:0}
+.btn{flex:0 0 auto;padding:10px 14px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--ink)}
+.go{background:var(--lime);color:var(--lime-ink);border-color:transparent;font:800 16px var(--display);letter-spacing:-.01em;padding:12px 16px}
+.go:disabled{opacity:.6;cursor:progress}
+.sugg{position:absolute;top:100%;left:0;right:0;z-index:1200;margin:4px 0 0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--rule);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.sugg:empty{display:none}
+.sugg li{padding:8px 10px;border-radius:7px;cursor:pointer}
+.sugg li[aria-selected=true],.sugg li:hover{background:var(--lime);color:var(--lime-ink)}
+.sugg small{display:block;opacity:.75}
+details{border-top:1px solid var(--rule);padding-top:8px}
+summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.settings .wide{grid-column:1/-1}
+.settings small{color:var(--muted)}
+
+#status{color:var(--muted);font-size:13px;min-height:1.4em}
+#status.err{color:var(--warn);font-weight:600}
+#results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.opt{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:12px 14px;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:4px 12px}
+.opt[aria-current=true]{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--lime)}
+.opt h2{font:700 16px/1.25 var(--display);margin:0;text-wrap:balance}
+.opt .mins{font:700 26px/1 var(--display);font-variant-numeric:tabular-nums;text-align:right}
+.opt .mins small{font:500 12px var(--body);color:var(--muted);display:block;margin-top:3px}
+.opt .meta{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.pill{display:inline-block;background:var(--lime);color:var(--lime-ink);font-weight:700;font-size:11px;padding:1px 7px;border-radius:99px;margin-right:6px;text-transform:uppercase;letter-spacing:.05em}
+.faster{color:var(--green);font-weight:600}
+.pill.cheap{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.cost b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{grid-column:1/-1;display:flex;gap:2px;height:12px;margin:6px 0 2px}
+.bar i{display:block;min-width:4px;border-radius:3px}
+.bar i.wait{background:repeating-linear-gradient(135deg,var(--rule) 0 3px,transparent 3px 6px)}
+.legs{grid-column:1/-1;list-style:none;margin:6px 0 0;padding:8px 0 0;border-top:1px dashed var(--rule);display:none;font-size:13.5px}
+.opt[aria-current=true] .legs{display:block}
+.legs li{display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:baseline;padding:3px 0}
+.legs b{width:10px;height:10px;border-radius:50%;display:inline-block}
+.legs span:last-child{font-variant-numeric:tabular-nums;color:var(--muted)}
+footer{color:var(--muted);font-size:12px;line-height:1.5}
+footer a{color:inherit}
+.leaflet-container{font-family:var(--body)}
+.leaflet-tile-pane{filter:saturate(.55) contrast(.95)}
+@media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.4) brightness(.9)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="side">
+    <header>
+      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 13 L17 39 Q17 47 25 47 L47 47"/><circle cx="17" cy="13" r="5" fill="#0F5E2E"/><circle cx="17" cy="30" r="3" fill="currentColor" stroke="none"/><circle cx="47" cy="47" r="8" fill="#0F5E2E"/><circle cx="47" cy="47" r="3.2" fill="currentColor" stroke="none"/></svg>
+      <h1><span>lime</span>line</h1>
+    </header>
+
+    <form id="plan" autocomplete="off">
+      <div class="field">
+        <label for="from">From</label>
+        <div class="row">
+          <input type="text" id="from" placeholder="Address, postcode, station or place" required>
+          <button type="button" class="btn" id="locate" title="Use my current location">Near me</button>
+        </div>
+        <ul class="sugg" id="from-sugg" role="listbox"></ul>
+      </div>
+      <div class="field">
+        <label for="to">To</label>
+        <input type="text" id="to" placeholder="Address, postcode, station or place" required>
+        <ul class="sugg" id="to-sugg" role="listbox"></ul>
+      </div>
+      <div class="row">
+        <button type="button" class="btn" id="swap" title="Swap from and to">Swap</button>
+        <button type="submit" class="btn go" id="go" style="flex:1 1 auto">Find fastest</button>
+      </div>
+      <details>
+        <summary>Riding assumptions and API key</summary>
+        <div class="settings">
+          <div class="field"><label for="speed">Lime speed, km/h</label><input type="number" id="speed" min="8" max="25" step="1"></div>
+          <div class="field"><label for="maxRide">Longest ride to a station, min</label><input type="number" id="maxRide" min="3" max="40" step="1"></div>
+          <div class="field"><label for="unlock">Find and unlock a bike, min</label><input type="number" id="unlock" min="0" max="15" step="1"></div>
+          <div class="field"><label for="park">Park and walk in, min</label><input type="number" id="park" min="0" max="15" step="1"></div>
+          <div class="field wide"><label for="plan">How you pay for Lime</label>
+            <select id="plan"><option value="prime">LimePrime</option><option value="pass">LimePass</option><option value="payg">Pay as you go</option></select></div>
+          <div class="field"><label for="passRate">LimePass, pence a minute</label><input type="number" id="passRate" min="0" max="50" step="0.01"></div>
+          <div class="field"><label for="primeOver">LimePrime after 20 min, pence a minute</label><input type="number" id="primeOver" min="0" max="50" step="1"></div>
+          <div class="field wide"><small>LimePrime: £1 up to 5 minutes, £1.70 up to 20, monthly fee not counted. LimePass 9.25p is the 400-minute bundle. Pay as you go: £1 unlock plus 33p a minute. Train and bus fares are TfL's adult pay-as-you-go prices, before daily caps.</small></div>
+          <div class="field"><label for="access">Street to platform, min</label><input type="number" id="access" min="0" max="10" step="1"></div>
+          <div class="field"><label for="maxChanges">Most changes allowed</label><input type="number" id="maxChanges" min="0" max="5" step="1"></div>
+          <div class="field wide"><small>Each change between trains or buses also counts as 3 extra minutes when ranking, so a route with fewer changes wins a near tie.</small></div>
+          <div class="field wide"><label for="key">TfL app key (optional)</label><input type="password" id="key" placeholder="Paste your key from api-portal.tfl.gov.uk">
+            <small>Without a key TfL allows about 50 requests a minute, enough for one or two searches. The key stays in this browser.</small></div>
+        </div>
+      </details>
+    </form>
+
+    <div id="status" role="status" aria-live="polite"></div>
+    <ol id="results"></ol>
+
+    <footer>
+      Limeline cannot see where Lime bikes are parked, so every ride includes your allowance for finding one. Ride times use cycle-friendly routes at your chosen speed.
+      Journey data: <a href="https://api.tfl.gov.uk">TfL Unified API</a>. Cycle routing: <a href="https://routing.openstreetmap.de">OSRM on OpenStreetMap</a>. Not affiliated with Lime or TfL.
+    </footer>
+  </div>
+  <div id="map" aria-label="Map of the selected route"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+<script>
+/* London stations and the lines that call there, from the TfL Unified API (generated 16 Dec 2026). */
+const STATIONS=[["940GZZLUBST","Baker Street",51.52288,-0.15713,"bakerloo,circle,hammersmith-city,jubilee,metropolitan"],["940GZZLUCHX","Charing Cross",51.50741,-0.12728,"bakerloo,northern,southeastern"],["940GZZLUEAC","Elephant & Castle",51.49454,-0.10061,"bakerloo,northern,southeastern,thameslink"],["940GZZLUEMB","Embankment",51.50706,-0.12267,"bakerloo,circle,district,northern"],["940GZZLUERB","Edgware Road (Bakerloo)",51.5203,-0.17015,"bakerloo"],["940GZZLUHAW","Harrow & Wealdstone",51.59227,-0.33522,"bakerloo,lioness,southern,west-midlands-trains"],["940GZZLUHSN","Harlesden",51.53631,-0.25788,"bakerloo,lioness"],["940GZZLUKEN","Kenton",51.58176,-0.31691,"bakerloo,lioness"],["940GZZLUKPK","Kilburn Park",51.53498,-0.19423,"bakerloo"],["940GZZLUKSL","Kensal Green",51.53054,-0.22502,"bakerloo,lioness"],["940GZZLULBN","Lambeth North",51.49881,-0.11231,"bakerloo"],["940GZZLUMVL","Maida Vale",51.52978,-0.18576,"bakerloo"],["940GZZLUMYB","Marylebone",51.52232,-0.16321,"bakerloo,chiltern-railways"],["940GZZLUNWY","North Wembley",51.56255,-0.304,"bakerloo,lioness"],["940GZZLUOXC","Oxford Circus",51.51522,-0.1419,"bakerloo,central,victoria"],["940GZZLUPAC","Paddington",51.51658,-0.17569,"bakerloo,circle,district,hammersmith-city,elizabeth,great-western-railway,heathrow-express"],["940GZZLUPCC","Piccadilly Circus",51.51005,-0.1338,"bakerloo,piccadilly"],["940GZZLUQPS","Queen's Park",51.53416,-0.20457,"bakerloo,lioness"],["940GZZLURGP","Regent's Park",51.52334,-0.14644,"bakerloo"],["940GZZLUSGP","Stonebridge Park",51.54396,-0.27589,"bakerloo,lioness"],["940GZZLUSKT","South Kenton",51.57023,-0.30843,"bakerloo,lioness"],["940GZZLUWJN","Willesden Junction",51.53226,-0.24428,"bakerloo,lioness,mildmay"],["940GZZLUWKA","Warwick Avenue",51.52326,-0.18378,"bakerloo"],["940GZZLUWLO","Waterloo",51.5033,-0.11478,"bakerloo,jubilee,northern,waterloo-city,south-western-railway"],["940GZZLUWYC","Wembley Central",51.5523,-0.29685,"bakerloo,lioness,southern"],["940GZZLUBKE","Barkingside",51.58569,0.08858,"central"],["940GZZLUBKH","Buckhurst Hill",51.6266,0.04676,"central"],["940GZZLUBLG","Bethnal Green",51.52722,-0.05551,"central"],["940GZZLUBND","Bond Street",51.5143,-0.14972,"central,jubilee,elizabeth"],["940GZZLUBNK","Bank",51.51225,-0.08779,"central,northern,waterloo-city,dlr"],["940GZZLUCHL","Chancery Lane",51.51825,-0.11158,"central"],["940GZZLUCWL","Chigwell",51.61792,0.07504,"central"],["940GZZLUDBN","Debden",51.64539,0.08378,"central"],["940GZZLUEAN","East Acton",51.51661,-0.24725,"central"],["940GZZLUEBY","Ealing Broadway",51.51502,-0.30146,"central,district,elizabeth,great-western-railway"],["940GZZLUEPG","Epping",51.69368,0.11377,"central"],["940GZZLUFLP","Fairlop",51.59562,0.091,"central"],["940GZZLUGFD","Greenford",51.54242,-0.34605,"central,great-western-railway"],["940GZZLUGGH","Grange Hill",51.61338,0.09207,"central"],["940GZZLUGTH","Gants Hill",51.57654,0.06618,"central"],["940GZZLUHBN","Holborn",51.51758,-0.12047,"central,piccadilly"],["940GZZLUHGR","Hanger Lane",51.53018,-0.2927,"central"],["940GZZLUHLT","Hainault",51.60366,0.09348,"central"],["940GZZLUHPK","Holland Park",51.50714,-0.20568,"central"],["940GZZLULGN","Loughton",51.64144,0.05548,"central"],["940GZZLULGT","Lancaster Gate",51.51172,-0.17549,"central"],["940GZZLULVT","Liverpool Street",51.51737,-0.08318,"central,circle,hammersmith-city,metropolitan,elizabeth,weaver,c2c,greater-anglia"],["940GZZLULYN","Leyton",51.55659,-0.00552,"central"],["940GZZLULYS","Leytonstone",51.56832,0.00819,"central"],["940GZZLUMBA","Marble Arch",51.51342,-0.15895,"central"],["940GZZLUMED","Mile End",51.52512,-0.03364,"central,district,hammersmith-city"],["940GZZLUNAN","North Acton",51.52352,-0.25976,"central"],["940GZZLUNBP","Newbury Park",51.57573,0.09,"central"],["940GZZLUNHG","Notting Hill Gate",51.50913,-0.1961,"central,circle,district"],["940GZZLUNHT","Northolt",51.54824,-0.3687,"central"],["940GZZLUPVL","Perivale",51.53672,-0.32345,"central"],["940GZZLUQWY","Queensway",51.51031,-0.18715,"central"],["940GZZLURBG","Redbridge",51.57624,0.04536,"central"],["940GZZLURSG","Ruislip Gardens",51.56074,-0.41071,"central"],["940GZZLURVY","Roding Valley",51.6172,0.04365,"central"],["940GZZLUSBC","Shepherd's Bush (Central)",51.50438,-0.21881,"central,mildmay,southern"],["940GZZLUSNB","Snaresbrook",51.58068,0.02144,"central"],["940GZZLUSPU","St. Paul's",51.51494,-0.09757,"central"],["940GZZLUSRP","South Ruislip",51.55685,-0.39892,"central,chiltern-railways"],["940GZZLUSTD","Stratford",51.54181,-0.00346,"central,jubilee,dlr,elizabeth,mildmay,c2c,greater-anglia"],["940GZZLUSWF","South Woodford",51.59191,0.02734,"central"],["940GZZLUTCR","Tottenham Court Road",51.51643,-0.13041,"central,northern,elizabeth"],["940GZZLUTHB","Theydon Bois",51.67176,0.10308,"central"],["940GZZLUWCY","White City",51.51196,-0.2243,"central"],["940GZZLUWOF","Woodford",51.6069,0.03397,"central"],["940GZZLUWRP","West Ruislip",51.56969,-0.43789,"central,chiltern-railways"],["940GZZLUWSD","Wanstead",51.5755,0.02853,"central"],["940GZZLUWTA","West Acton",51.518,-0.28098,"central"],["940GZZLUALD","Aldgate",51.51425,-0.07569,"circle,metropolitan"],["940GZZLUBBN","Barbican",51.52027,-0.09799,"circle,hammersmith-city,metropolitan"],["940GZZLUBKF","Blackfriars",51.51158,-0.10366,"circle,district,southeastern,thameslink"],["940GZZLUBWT","Bayswater",51.51228,-0.18794,"circle,district"],["940GZZLUCST","Cannon Street",51.51151,-0.09043,"circle,district,southeastern"],["940GZZLUERC","Edgware Road (Circle Line)",51.51986,-0.16783,"circle,district,hammersmith-city"],["940GZZLUESQ","Euston Square",51.5256,-0.13583,"circle,hammersmith-city,metropolitan"],["940GZZLUFCN","Farringdon",51.52025,-0.10491,"circle,hammersmith-city,metropolitan,elizabeth,thameslink"],["940GZZLUGHK","Goldhawk Road",51.502,-0.22671,"circle,hammersmith-city"],["940GZZLUGPS","Great Portland Street",51.52384,-0.14426,"circle,hammersmith-city,metropolitan"],["940GZZLUGTR","Gloucester Road",51.49432,-0.18266,"circle,district,piccadilly"],["940GZZLUHSC","Hammersmith (H&C Line)",51.49339,-0.22503,"circle,district,hammersmith-city,piccadilly"],["940GZZLUHSK","High Street Kensington",51.50106,-0.19279,"circle,district"],["940GZZLUKSX","King's Cross St. Pancras",51.53066,-0.12319,"circle,hammersmith-city,metropolitan,northern,piccadilly,victoria,east-midlands-railway,grand-central,great-northern,hull-trains,london-north-eastern-railway,lumo,southeastern,thameslink"],["940GZZLULAD","Ladbroke Grove",51.51745,-0.21039,"circle,hammersmith-city"],["940GZZLULRD","Latimer Road",51.51339,-0.2178,"circle,hammersmith-city"],["940GZZLUMGT","Moorgate",51.51818,-0.08832,"circle,hammersmith-city,metropolitan,northern,great-northern"],["940GZZLUMMT","Monument",51.5107,-0.08597,"circle,district"],["940GZZLUMSH","Mansion House",51.51212,-0.09401,"circle,district"],["940GZZLURYO","Royal Oak",51.51911,-0.18875,"circle,hammersmith-city"],["940GZZLUSBM","Shepherd's Bush Market",51.50558,-0.22637,"circle,hammersmith-city"],["940GZZLUSJP","St. James's Park",51.49954,-0.13361,"circle,district"],["940GZZLUSKS","South Kensington",51.49409,-0.17414,"circle,district,piccadilly"],["940GZZLUSSQ","Sloane Square",51.49227,-0.15638,"circle,district"],["940GZZLUTMP","Temple",51.51101,-0.11426,"circle,district"],["940GZZLUTWH","Tower Hill",51.50997,-0.07655,"circle,district"],["940GZZLUVIC","Victoria",51.49636,-0.1431,"circle,district,victoria,gatwick-express,southeastern,southern,thameslink"],["940GZZLUWLA","Wood Lane",51.50967,-0.22453,"circle,hammersmith-city"],["940GZZLUWSM","Westminster",51.50132,-0.12486,"circle,district,jubilee"],["940GZZLUWSP","Westbourne Park",51.52111,-0.20106,"circle,hammersmith-city"],["940GZZLUACT","Acton Town",51.50306,-0.28046,"district,piccadilly"],["940GZZLUADE","Aldgate East",51.51504,-0.07238,"district,hammersmith-city"],["940GZZLUBBB","Bromley-by-Bow",51.52484,-0.01154,"district,hammersmith-city"],["940GZZLUBEC","Becontree",51.54033,0.12702,"district"],["940GZZLUBKG","Barking",51.53932,0.08105,"district,hammersmith-city,suffragette,c2c"],["940GZZLUBSC","Barons Court",51.49031,-0.21343,"district,piccadilly"],["940GZZLUBWR","Bow Road",51.52694,-0.02513,"district,hammersmith-city"],["940GZZLUCWP","Chiswick Park",51.49463,-0.26797,"district"],["940GZZLUDGE","Dagenham East",51.5441,0.16602,"district"],["940GZZLUDGY","Dagenham Heathway",51.54164,0.14753,"district"],["940GZZLUECM","Ealing Common",51.51014,-0.28826,"district,piccadilly"],["940GZZLUECT","Earl's Court",51.49206,-0.19338,"district,piccadilly"],["940GZZLUEHM","East Ham",51.53895,0.05119,"district,hammersmith-city"],["940GZZLUEPK","Elm Park",51.54977,0.19864,"district"],["940GZZLUEPY","East Putney",51.4592,-0.211,"district"],["940GZZLUFBY","Fulham Broadway",51.48008,-0.19542,"district"],["940GZZLUGBY","Gunnersbury",51.4918,-0.27527,"district,mildmay"],["940GZZLUHCH","Hornchurch",51.55409,0.21912,"district"],["940GZZLUKOY","Kensington (Olympia)",51.49762,-0.21002,"district,mildmay,southern"],["940GZZLUKWG","Kew Gardens",51.47706,-0.28524,"district,mildmay"],["940GZZLUPLW","Plaistow",51.53134,0.01745,"district,hammersmith-city"],["940GZZLUPSG","Parsons Green",51.47528,-0.20117,"district"],["940GZZLUPYB","Putney Bridge",51.46826,-0.20873,"district"],["940GZZLURMD","Richmond",51.46324,-0.30134,"district,mildmay,south-western-railway"],["940GZZLURVP","Ravenscourt Park",51.49412,-0.23588,"district"],["940GZZLUSFB","Stamford Brook",51.49492,-0.2457,"district"],["940GZZLUSFS","Southfields",51.44507,-0.2066,"district"],["940GZZLUSGN","Stepney Green",51.52186,-0.0466,"district,hammersmith-city"],["940GZZLUTNG","Turnham Green",51.49515,-0.25455,"district,piccadilly"],["940GZZLUUPB","Upminster Bridge",51.55856,0.23581,"district"],["940GZZLUUPK","Upton Park",51.53534,0.03526,"district,hammersmith-city"],["940GZZLUUPM","Upminster",51.55906,0.25088,"district,liberty,c2c"],["940GZZLUUPY","Upney",51.53837,0.10153,"district"],["940GZZLUWBN","West Brompton",51.48727,-0.1956,"district,mildmay,southern"],["940GZZLUWHM","West Ham",51.52814,0.00505,"district,hammersmith-city,jubilee,dlr,c2c"],["940GZZLUWIM","Wimbledon",51.42121,-0.20657,"district,tram,south-western-railway,thameslink"],["940GZZLUWIP","Wimbledon Park",51.43457,-0.19972,"district"],["940GZZLUWKN","West Kensington",51.49046,-0.20664,"district"],["940GZZLUWPL","Whitechapel",51.51952,-0.05997,"district,hammersmith-city,elizabeth,windrush"],["940GZZLUBMY","Bermondsey",51.49775,-0.06399,"jubilee"],["940GZZLUCGT","Canning Town",51.51358,0.00832,"jubilee,dlr"],["940GZZLUCPK","Canons Park",51.6077,-0.29469,"jubilee"],["940GZZLUCWR","Canada Water",51.49793,-0.0494,"jubilee,windrush"],["940GZZLUCYF","Canary Wharf",51.50349,-0.01825,"jubilee,dlr,elizabeth"],["940GZZLUDOH","Dollis Hill",51.55195,-0.23907,"jubilee"],["940GZZLUFYR","Finchley Road",51.54682,-0.17985,"jubilee,metropolitan"],["940GZZLUGPK","Green Park",51.50695,-0.14279,"jubilee,piccadilly,victoria"],["940GZZLUKBN","Kilburn",51.54718,-0.20425,"jubilee"],["940GZZLUKBY","Kingsbury",51.58485,-0.27879,"jubilee"],["940GZZLULNB","London Bridge",51.50572,-0.08887,"jubilee,northern,southeastern,southern,thameslink"],["940GZZLUNDN","Neasden",51.55399,-0.24984,"jubilee"],["940GZZLUNGW","North Greenwich",51.50047,0.00429,"jubilee"],["940GZZLUQBY","Queensbury",51.59419,-0.28622,"jubilee"],["940GZZLUSJW","St. John's Wood",51.53452,-0.17395,"jubilee"],["940GZZLUSTM","Stanmore",51.61984,-0.30327,"jubilee"],["940GZZLUSWC","Swiss Cottage",51.54368,-0.17489,"jubilee"],["940GZZLUSWK","Southwark",51.50427,-0.10533,"jubilee"],["940GZZLUWHP","West Hampstead",51.54664,-0.19106,"jubilee,mildmay,thameslink"],["940GZZLUWIG","Willesden Green",51.54915,-0.22154,"jubilee,metropolitan"],["940GZZLUWYP","Wembley Park",51.5632,-0.27926,"jubilee,metropolitan"],["940GZZLUCXY","Croxley",51.64704,-0.44172,"metropolitan"],["940GZZLUCYD","Chorleywood",51.65436,-0.51846,"metropolitan,chiltern-railways"],["940GZZLUEAE","Eastcote",51.57651,-0.39737,"metropolitan,piccadilly"],["940GZZLUHGD","Hillingdon",51.55371,-0.44983,"metropolitan,piccadilly"],["940GZZLUHOH","Harrow-on-the-Hill",51.57919,-0.33722,"metropolitan,chiltern-railways"],["940GZZLUICK","Ickenham",51.56199,-0.442,"metropolitan,piccadilly"],["940GZZLUMPK","Moor Park",51.62985,-0.43245,"metropolitan"],["940GZZLUNHA","North Harrow",51.58487,-0.36241,"metropolitan"],["940GZZLUNKP","Northwick Park",51.57848,-0.31806,"metropolitan"],["940GZZLUNOW","Northwood",51.61105,-0.42383,"metropolitan"],["940GZZLUNWH","Northwood Hills",51.60057,-0.40946,"metropolitan"],["940GZZLUPNR","Pinner",51.5929,-0.38116,"metropolitan"],["940GZZLUPRD","Preston Road",51.57197,-0.29511,"metropolitan"],["940GZZLURKW","Rickmansworth",51.64021,-0.4737,"metropolitan,chiltern-railways"],["940GZZLURSM","Ruislip Manor",51.5732,-0.41297,"metropolitan,piccadilly"],["940GZZLURSP","Ruislip",51.57135,-0.4219,"metropolitan,piccadilly"],["940GZZLURYL","Rayners Lane",51.57515,-0.37113,"metropolitan,piccadilly"],["940GZZLUUXB","Uxbridge",51.54657,-0.47795,"metropolitan,piccadilly"],["940GZZLUWAF","Watford",51.65745,-0.41738,"metropolitan"],["940GZZLUWHW","West Harrow",51.57971,-0.3534,"metropolitan"],["940GZZBPSUST","Battersea Power Station",51.47993,-0.14214,"northern"],["940GZZLUACY","Archway",51.56548,-0.13482,"northern"],["940GZZLUAGL","Angel",51.53184,-0.10635,"northern"],["940GZZLUBLM","Balham",51.44329,-0.153,"northern,southern"],["940GZZLUBOR","Borough",51.5012,-0.09337,"northern"],["940GZZLUBTK","Burnt Oak",51.60277,-0.26405,"northern"],["940GZZLUBTX","Brent Cross",51.57665,-0.21362,"northern"],["940GZZLUBZP","Belsize Park",51.55053,-0.16478,"northern"],["940GZZLUCFM","Chalk Farm",51.54412,-0.15339,"northern"],["940GZZLUCND","Colindale",51.59542,-0.24992,"northern"],["940GZZLUCPC","Clapham Common",51.46174,-0.13832,"northern"],["940GZZLUCPN","Clapham North",51.46513,-0.13002,"northern"],["940GZZLUCPS","Clapham South",51.45265,-0.14758,"northern"],["940GZZLUCSD","Colliers Wood",51.41816,-0.17809,"northern"],["940GZZLUCTN","Camden Town",51.53929,-0.14274,"northern"],["940GZZLUEFY","East Finchley",51.58713,-0.16501,"northern"],["940GZZLUEGW","Edgware",51.61365,-0.27493,"northern"],["940GZZLUEUS","Euston",51.52782,-0.13185,"northern,victoria,lioness,avanti-west-coast,west-midlands-trains"],["940GZZLUFYC","Finchley Central",51.60092,-0.19253,"northern"],["940GZZLUGDG","Goodge Street",51.5206,-0.13436,"northern"],["940GZZLUGGN","Golders Green",51.57226,-0.19404,"northern"],["940GZZLUHBT","High Barnet",51.65054,-0.1943,"northern"],["940GZZLUHCL","Hendon Central",51.5833,-0.22642,"northern"],["940GZZLUHGT","Highgate",51.57753,-0.14586,"northern"],["940GZZLUHTD","Hampstead",51.55624,-0.17746,"northern"],["940GZZLUKNG","Kennington",51.48834,-0.10596,"northern"],["940GZZLUKSH","Kentish Town",51.55031,-0.14073,"northern,east-midlands-railway,thameslink"],["940GZZLULSQ","Leicester Square",51.51139,-0.12843,"northern,piccadilly"],["940GZZLUMDN","Morden",51.40214,-0.19484,"northern"],["940GZZLUMHL","Mill Hill East",51.60823,-0.20999,"northern"],["940GZZLUMTC","Mornington Crescent",51.53468,-0.13879,"northern"],["940GZZLUODS","Old Street",51.52586,-0.08777,"northern,great-northern"],["940GZZLUOVL","Oval",51.48185,-0.11244,"northern"],["940GZZLUSKW","Stockwell",51.47218,-0.12264,"northern,victoria"],["940GZZLUSWN","South Wimbledon",51.41531,-0.19201,"northern"],["940GZZLUTAW","Totteridge & Whetstone",51.6306,-0.17921,"northern"],["940GZZLUTBC","Tooting Bec",51.43568,-0.15974,"northern"],["940GZZLUTBY","Tooting Broadway",51.42763,-0.16837,"northern"],["940GZZLUTFP","Tufnell Park",51.55682,-0.13843,"northern"],["940GZZLUWFN","West Finchley",51.60943,-0.18836,"northern"],["940GZZLUWOP","Woodside Park",51.61801,-0.18542,"northern"],["940GZZLUWRR","Warren Street",51.52495,-0.13832,"northern,victoria"],["940GZZNEUGST","Nine Elms",51.47991,-0.12848,"northern"],["940GZZLUALP","Alperton",51.54063,-0.29961,"piccadilly"],["940GZZLUASG","Arnos Grove",51.61645,-0.13306,"piccadilly"],["940GZZLUASL","Arsenal",51.55866,-0.10746,"piccadilly"],["940GZZLUBDS","Bounds Green",51.60703,-0.12423,"piccadilly"],["940GZZLUBOS","Boston Manor",51.49564,-0.32494,"piccadilly"],["940GZZLUCAR","Caledonian Road",51.54852,-0.11849,"piccadilly"],["940GZZLUCGN","Covent Garden",51.51309,-0.12444,"piccadilly"],["940GZZLUCKS","Cockfosters",51.65152,-0.14917,"piccadilly"],["940GZZLUFPK","Finsbury Park",51.56416,-0.10683,"piccadilly,victoria,great-northern,thameslink"],["940GZZLUHNX","Hatton Cross",51.46675,-0.42319,"piccadilly"],["940GZZLUHPC","Hyde Park Corner",51.50303,-0.15244,"piccadilly"],["940GZZLUHR4","Heathrow Terminal 4",51.45852,-0.44577,"piccadilly,elizabeth"],["940GZZLUHR5","Heathrow Terminal 5",51.47005,-0.49056,"piccadilly,elizabeth,heathrow-express"],["940GZZLUHRC","Heathrow Terminals 2 & 3",51.47124,-0.45226,"piccadilly,elizabeth,heathrow-express"],["940GZZLUHWC","Hounslow Central",51.47129,-0.36658,"piccadilly"],["940GZZLUHWE","Hounslow East",51.47321,-0.35647,"piccadilly"],["940GZZLUHWT","Hounslow West",51.47347,-0.38654,"piccadilly"],["940GZZLUHWY","Holloway Road",51.5527,-0.11324,"piccadilly"],["940GZZLUKNB","Knightsbridge",51.50167,-0.16051,"piccadilly"],["940GZZLUMRH","Manor House",51.57074,-0.09612,"piccadilly"],["940GZZLUNEN","North Ealing",51.5175,-0.28887,"piccadilly"],["940GZZLUNFD","Northfields",51.49932,-0.31472,"piccadilly"],["940GZZLUOAK","Oakwood",51.64773,-0.13218,"piccadilly"],["940GZZLUOSY","Osterley",51.48127,-0.35222,"piccadilly"],["940GZZLUPKR","Park Royal",51.52712,-0.28434,"piccadilly"],["940GZZLURSQ","Russell Square",51.52307,-0.12429,"piccadilly"],["940GZZLUSEA","South Ealing",51.501,-0.30742,"piccadilly"],["940GZZLUSGT","Southgate",51.63231,-0.12782,"piccadilly"],["940GZZLUSHH","South Harrow",51.56489,-0.35249,"piccadilly"],["940GZZLUSUH","Sudbury Hill",51.55695,-0.33643,"piccadilly"],["940GZZLUSUT","Sudbury Town",51.55082,-0.31574,"piccadilly"],["940GZZLUTPN","Turnpike Lane",51.59027,-0.10295,"piccadilly"],["940GZZLUWOG","Wood Green",51.59748,-0.10989,"piccadilly"],["940GZZLUBLR","Blackhorse Road",51.58692,-0.04115,"victoria,suffragette"],["940GZZLUBXN","Brixton",51.46262,-0.11489,"victoria,southeastern"],["940GZZLUHAI","Highbury & Islington",51.54635,-0.10332,"victoria,mildmay,windrush,great-northern"],["940GZZLUPCO","Pimlico",51.4891,-0.13376,"victoria"],["940GZZLUSVS","Seven Sisters",51.58333,-0.07258,"victoria,weaver,greater-anglia"],["940GZZLUTMH","Tottenham Hale",51.58811,-0.06024,"victoria,greater-anglia"],["940GZZLUVXL","Vauxhall",51.48574,-0.1242,"victoria,south-western-railway"],["940GZZLUWWL","Walthamstow Central",51.58297,-0.01988,"victoria,weaver"],["940GZZDLABR","Abbey Road",51.53193,0.00374,"dlr"],["940GZZDLALL","All Saints",51.511,-0.01314,"dlr"],["940GZZDLBEC","Beckton",51.51436,0.06145,"dlr"],["940GZZDLBLA","Blackwall",51.50799,-0.00697,"dlr"],["940GZZDLBOW","Bow Church",51.52786,-0.02094,"dlr"],["940GZZDLBPK","Beckton Park",51.50879,0.05493,"dlr"],["940GZZDLCLA","Crossharbour",51.49573,-0.01461,"dlr"],["940GZZDLCUS","Custom House (for ExCel)",51.50972,0.0267,"dlr,elizabeth"],["940GZZDLCUT","Cutty Sark (for Maritime Greenwich)",51.48167,-0.01081,"dlr"],["940GZZDLCYP","Cyprus",51.50847,0.06392,"dlr"],["940GZZDLDEP","Deptford Bridge",51.47422,-0.02244,"dlr"],["940GZZDLDEV","Devons Road",51.52267,-0.01761,"dlr"],["940GZZDLEIN","East India",51.50936,-0.00233,"dlr"],["940GZZDLELV","Elverson Road",51.46907,-0.01673,"dlr"],["940GZZDLGAL","Gallions Reach",51.50894,0.07155,"dlr"],["940GZZDLGRE","Greenwich",51.47809,-0.01367,"dlr,southeastern,thameslink"],["940GZZDLHEQ","Heron Quays",51.50338,-0.02142,"dlr"],["940GZZDLISL","Island Gardens",51.48781,-0.01014,"dlr"],["940GZZDLKGV","King George V",51.502,0.06262,"dlr"],["940GZZDLLCA","London City Airport",51.50342,0.04874,"dlr"],["940GZZDLLDP","Langdon Park",51.51517,-0.01415,"dlr"],["940GZZDLLEW","Lewisham",51.46466,-0.01287,"dlr,southeastern,thameslink"],["940GZZDLLIM","Limehouse",51.51239,-0.03981,"dlr,c2c"],["940GZZDLMUD","Mudchute",51.4907,-0.01474,"dlr"],["940GZZDLPDK","Pontoon Dock",51.50221,0.03211,"dlr"],["940GZZDLPOP","Poplar",51.50774,-0.01738,"dlr"],["940GZZDLPRE","Prince Regent",51.50926,0.03416,"dlr"],["940GZZDLPUD","Pudding Mill Lane",51.5343,-0.01276,"dlr"],["940GZZDLRAL","Royal Albert",51.50836,0.04593,"dlr"],["940GZZDLRVC","Royal Victoria",51.50934,0.0185,"dlr"],["940GZZDLSHA","Shadwell",51.51169,-0.05664,"dlr,windrush"],["940GZZDLSHS","Stratford High Street",51.5382,-0.00108,"dlr"],["940GZZDLSIT","Stratford International",51.54527,-0.00964,"dlr"],["940GZZDLSOQ","South Quay",51.50005,-0.01597,"dlr"],["940GZZDLSTL","Star Lane",51.52079,0.00416,"dlr"],["940GZZDLTWG","Tower Gateway",51.51062,-0.07482,"dlr"],["940GZZDLWFE","Westferry",51.50943,-0.02675,"dlr"],["940GZZDLWIQ","West India Quay",51.50703,-0.02031,"dlr"],["940GZZDLWLA","Woolwich Arsenal",51.49001,0.06913,"dlr,southeastern,thameslink"],["940GZZDLWSV","West Silvertown",51.50284,0.02246,"dlr"],["910GABWDXR","Abbey Wood",51.49128,0.12109,"elizabeth,southeastern,thameslink"],["910GACTONML","Acton Main Line",51.51718,-0.26676,"elizabeth,great-western-railway"],["910GBRTWOOD","Brentwood",51.6136,0.29959,"elizabeth"],["910GCHDWLHT","Chadwell Heath",51.56804,0.12896,"elizabeth"],["910GFRSTGT","Forest Gate",51.54943,0.02435,"elizabeth"],["910GGIDEAPK","Gidea Park",51.5819,0.20596,"elizabeth,greater-anglia"],["910GGODMAYS","Goodmayes",51.56558,0.11081,"elizabeth"],["910GHANWELL","Hanwell",51.51183,-0.33858,"elizabeth"],["910GHAYESAH","Hayes & Harlington",51.5031,-0.42068,"elizabeth,great-western-railway"],["910GHRLDWOD","Harold Wood",51.59277,0.23313,"elizabeth"],["910GILFORD","Ilford",51.55912,0.06968,"elizabeth,greater-anglia"],["910GIVER","Iver",51.5085,-0.50673,"elizabeth,great-western-railway"],["910GLANGLEY","Langley (Berks)",51.50806,-0.54176,"elizabeth,great-western-railway"],["910GMANRPK","Manor Park",51.55248,0.04634,"elizabeth"],["910GMRYLAND","Maryland",51.54608,0.00581,"elizabeth"],["910GROMFORD","Romford",51.57483,0.18324,"elizabeth,liberty,greater-anglia"],["910GSHENFLD","Shenfield",51.63088,0.32985,"elizabeth,greater-anglia"],["910GSTHALL","Southall",51.50596,-0.37861,"elizabeth,great-western-railway"],["910GSVNKNGS","Seven Kings",51.56403,0.0971,"elizabeth,greater-anglia"],["910GWDRYTON","West Drayton",51.51006,-0.47223,"elizabeth,great-western-railway"],["910GWEALING","West Ealing",51.51351,-0.32013,"elizabeth,great-western-railway"],["910GWOLWXR","Woolwich",51.49202,0.0705,"elizabeth"],["910GEMRSPKH","Emerson Park",51.56864,0.22011,"liberty"],["910GBUSHYDC","Bushey",51.6454,-0.3848,"lioness,west-midlands-trains"],["910GCRPNDPK","Carpenders Park",51.62835,-0.38594,"lioness"],["910GHEDSTNL","Headstone Lane",51.60265,-0.35722,"lioness"],["910GHTCHEND","Hatch End",51.60942,-0.3686,"lioness"],["910GKLBRNHR","Kilburn High Road",51.53728,-0.19224,"lioness"],["910GSHMPSTD","South Hampstead",51.54143,-0.17888,"lioness"],["910GWATFDHS","Watford High Street",51.65266,-0.39171,"lioness"],["910GWATFJDC","Watford Junction",51.66353,-0.39652,"lioness,avanti-west-coast,southern,west-midlands-trains"],["910GACTNCTL","Acton Central",51.50872,-0.26297,"mildmay"],["910GBRBY","Brondesbury",51.54517,-0.20231,"mildmay"],["910GBRBYPK","Brondesbury Park",51.5407,-0.21013,"mildmay"],["910GCLDNNRB","Caledonian Road & Barnsbury",51.54304,-0.11673,"mildmay"],["910GCLPHMJ1","Clapham Junction",51.46419,-0.17022,"mildmay,windrush,southern,south-western-railway"],["910GCMDNRD","Camden Road",51.54179,-0.1387,"mildmay"],["910GCNNB","Canonbury",51.54873,-0.09219,"mildmay,windrush"],["910GCSEAH","Imperial Wharf",51.47495,-0.18282,"mildmay,southern"],["910GDALSKLD","Dalston Kingsland",51.54815,-0.0757,"mildmay"],["910GFNCHLYR","Finchley Road & Frognal",51.55027,-0.18314,"mildmay"],["910GGOSPLOK","Gospel Oak",51.55533,-0.15077,"mildmay,suffragette"],["910GHACKNYC","Hackney Central",51.54711,-0.05606,"mildmay"],["910GHACKNYW","Hackney Wick",51.54341,-0.02492,"mildmay"],["910GHMPSTDH","Hampstead Heath",51.55521,-0.1657,"mildmay"],["910GHOMRTON","Homerton",51.54701,-0.04236,"mildmay"],["910GKENR","Kensal Rise",51.53455,-0.21996,"mildmay"],["910GKNTSHTW","Kentish Town West",51.54655,-0.14666,"mildmay"],["910GSACTON","South Acton",51.4997,-0.27016,"mildmay"],["910GBARKRIV","Barking Riverside",51.51953,0.11596,"suffragette"],["910GCROUCHH","Crouch Hill",51.5713,-0.11715,"suffragette"],["910GHRGYGL","Harringay Green Lanes",51.57718,-0.09814,"suffragette"],["910GLEYTNMR","Leyton Midland Road",51.56972,-0.00805,"suffragette"],["910GLYTNSHR","Leytonstone High Road",51.56355,0.00842,"suffragette"],["910GSTOTNHM","South Tottenham",51.58037,-0.0721,"suffragette"],["910GUPRHLWY","Upper Holloway",51.56363,-0.12951,"suffragette"],["910GWDGRNPK","Woodgrange Park",51.54926,0.04442,"suffragette"],["910GWLTHQRD","Walthamstow Queens Road",51.5815,-0.02385,"suffragette"],["910GWNSTDPK","Wanstead Park",51.55169,0.02621,"suffragette"],["910GBHILLPK","Bush Hill Park",51.64152,-0.06922,"weaver"],["910GBRUCGRV","Bruce Grove",51.59396,-0.06987,"weaver,greater-anglia"],["910GBTHNLGR","Bethnal Green",51.52392,-0.05957,"weaver,greater-anglia"],["910GCAMHTH","Cambridge Heath",51.53197,-0.05728,"weaver,greater-anglia"],["910GCHESHNT","Cheshunt",51.70288,-0.02396,"weaver,greater-anglia"],["910GCHINGFD","Chingford",51.63309,0.0099,"weaver"],["910GCLAPTON","Clapton",51.56164,-0.05702,"weaver,greater-anglia"],["910GEDMNGRN","Edmonton Green",51.62493,-0.06111,"weaver,greater-anglia"],["910GENFLDTN","Enfield Town",51.65203,-0.07933,"weaver"],["910GHAKNYNM","Hackney Downs",51.54876,-0.06082,"weaver,greater-anglia"],["910GHGHMSPK","Highams Park",51.60835,-0.00022,"weaver"],["910GLONFLDS","London Fields",51.54115,-0.05775,"weaver,greater-anglia"],["910GRCTRYRD","Rectory Road",51.5585,-0.06827,"weaver,greater-anglia"],["910GSBURY","Southbury",51.6487,-0.05244,"weaver,greater-anglia"],["910GSIVRST","Silver Street",51.61469,-0.06724,"weaver,greater-anglia"],["910GSTJMSST","St James Street",51.58098,-0.03292,"weaver"],["910GSTKNWNG","Stoke Newington",51.56523,-0.07289,"weaver,greater-anglia"],["910GSTMFDHL","Stamford Hill",51.57447,-0.07668,"weaver,greater-anglia"],["910GTHBLDSG","Theobalds Grove",51.69246,-0.03483,"weaver,greater-anglia"],["910GTURKYST","Turkey Street",51.67263,-0.04722,"weaver,greater-anglia"],["910GWDST","Wood Street",51.58658,-0.00241,"weaver"],["910GWHHRTLA","White Hart Lane",51.60504,-0.07091,"weaver,greater-anglia"],["910GANERLEY","Anerley",51.41215,-0.06589,"windrush,southern"],["910GBROCKLY","Brockley",51.46465,-0.03754,"windrush,southern"],["910GCLPHHS","Clapham High Street",51.46548,-0.13252,"windrush"],["910GCRYSTLP","Crystal Palace",51.41811,-0.07261,"windrush,southern"],["910GDALS","Dalston Junction",51.54612,-0.07514,"windrush"],["910GDENMRKH","Denmark Hill",51.4682,-0.08936,"windrush,southeastern,thameslink"],["910GFORESTH","Forest Hill",51.43928,-0.05316,"windrush,southern"],["910GHAGGERS","Haggerston",51.53871,-0.07567,"windrush"],["910GHONROPK","Honor Oak Park",51.44999,-0.0455,"windrush,southern"],["910GHOXTON","Hoxton",51.53151,-0.07568,"windrush"],["910GNEWXGTE","New Cross Gate",51.47513,-0.0404,"windrush,southern"],["910GNORWDJ","Norwood Junction",51.39702,-0.07522,"windrush,southeastern,southern,thameslink"],["910GNWCRELL","New Cross ELL",51.47634,-0.03244,"windrush,southeastern"],["910GPCKHMQD","Queens Road Peckham",51.47357,-0.05731,"windrush,southern"],["910GPCKHMRY","Peckham Rye",51.47003,-0.06941,"windrush,southeastern,southern,thameslink"],["910GPENEW","Penge West",51.41756,-0.06084,"windrush,southern"],["910GRTHERHI","Rotherhithe",51.50082,-0.05205,"windrush"],["910GSHRDHST","Shoreditch High Street",51.52338,-0.07525,"windrush"],["910GSURREYQ","Surrey Quays",51.4932,-0.04752,"windrush"],["910GSYDENHM","Sydenham",51.42725,-0.05424,"windrush,southern"],["910GWAPPING","Wapping",51.50439,-0.05593,"windrush"],["910GWCROYDN","West Croydon",51.37843,-0.10258,"windrush,tram,southern"],["910GWNDSWRD","Wandsworth Road",51.47022,-0.13852,"windrush"],["9400ZZCRADD1","Addiscombe",51.37975,-0.07306,"tram"],["9400ZZCRADV1","Addington Village",51.3566,-0.03261,"tram"],["9400ZZCRAMP1","Ampere Way",51.38224,-0.12365,"tram"],["9400ZZCRARA1","Arena",51.39136,-0.0583,"tram"],["9400ZZCRAVE1","Avenue Road",51.40704,-0.04909,"tram"],["9400ZZCRBED1","Beddington Lane",51.3893,-0.14241,"tram"],["9400ZZCRBEK1","Beckenham Junction",51.41095,-0.02619,"tram,southeastern,southern,thameslink"],["9400ZZCRBGV1","Belgrave Walk",51.39972,-0.18026,"tram"],["9400ZZCRBIR1","Birkbeck",51.40405,-0.05606,"tram,southern"],["9400ZZCRBLA1","Blackhorse Lane",51.38475,-0.07056,"tram"],["9400ZZCRBRD1","Beckenham Road",51.40964,-0.04285,"tram"],["9400ZZCRCEN1","George Street",51.37382,-0.09875,"tram"],["9400ZZCRCHR1","Church Street",51.37377,-0.10398,"tram"],["9400ZZCRCOO1","Coombe Lane",51.35988,-0.05862,"tram"],["9400ZZCRCTR1","Centrale",51.37623,-0.10342,"tram"],["9400ZZCRDDR1","Dundonald Road",51.41761,-0.20765,"tram"],["9400ZZCRECR1","East Croydon",51.37485,-0.09242,"tram,gatwick-express,southeastern,southern,thameslink"],["9400ZZCRELM1","Elmers End",51.39851,-0.04956,"tram,southeastern"],["9400ZZCRFLD1","Fieldway",51.35131,-0.02424,"tram"],["9400ZZCRGRA1","Gravel Hill",51.35468,-0.04235,"tram"],["9400ZZCRHAR1","Harrington Road",51.39961,-0.06048,"tram"],["9400ZZCRKGH1","King Henry's Drive",51.34614,-0.02085,"tram"],["9400ZZCRLEB1","Lebanon Road",51.37508,-0.08442,"tram"],["9400ZZCRLOY1","Lloyd Park",51.36419,-0.08223,"tram"],["9400ZZCRMCH1","Mitcham",51.39779,-0.17258,"tram"],["9400ZZCRMDN1","Morden Road",51.40905,-0.1926,"tram"],["9400ZZCRMJT1","Mitcham Junction",51.39286,-0.15879,"tram,southern,thameslink"],["9400ZZCRMTP1","Merton Park",51.4148,-0.20143,"tram"],["9400ZZCRNWA1","New Addington",51.34313,-0.01781,"tram"],["9400ZZCRPHI1","Phipps Bridge",51.40398,-0.18164,"tram"],["9400ZZCRRVC1","Reeves Corner",51.37527,-0.10638,"tram"],["9400ZZCRSAN1","Sandilands",51.37501,-0.07803,"tram"],["9400ZZCRTPA1","Therapia Lane",51.3853,-0.1287,"tram"],["9400ZZCRWAD1","Waddon Marsh",51.37711,-0.11789,"tram"],["9400ZZCRWAN1","Wandle Park",51.37302,-0.11308,"tram"],["9400ZZCRWEL1","Wellesley Road",51.37537,-0.09754,"tram"],["9400ZZCRWOD1","Woodside",51.38732,-0.06458,"tram"],["910GCHADHDD","Chafford Hundred",51.48556,0.28745,"c2c"],["910GDGNHMDC","Dagenham Dock",51.52624,0.14666,"c2c"],["910GFENCHRS","London Fenchurch Street",51.51165,-0.0789,"c2c"],["910GGRAYS","Grays",51.47625,0.32183,"c2c"],["910GOCKENDN","Ockendon",51.52199,0.29047,"c2c"],["910GPURFLET","Purfleet",51.48101,0.23677,"c2c"],["910GRNHAME","Rainham",51.51672,0.19063,"c2c"],["910GDENHAM","Denham",51.57884,-0.49744,"chiltern-railways"],["910GDENHMGC","Denham Golf Club",51.5806,-0.51779,"chiltern-railways"],["910GGERRDSX","Gerrards Cross",51.58902,-0.55527,"chiltern-railways"],["910GNTHOLTP","Northolt Park",51.55754,-0.35947,"chiltern-railways"],["910GSDBRYHH","Sudbury Hill Harrow",51.55846,-0.3358,"chiltern-railways"],["910GSDBRYHR","Sudbury & Harrow Road",51.5544,-0.31547,"chiltern-railways"],["910GWEMBLSM","Wembley Stadium",51.55442,-0.28561,"chiltern-railways"],["910GSCROYDN","South Croydon",51.36297,-0.09346,"gatwick-express,southern,thameslink"],["910GBRIMSDN","Brimsdown",51.65558,-0.03082,"greater-anglia"],["910GENFLDLK","Enfield Lock",51.67092,-0.02853,"greater-anglia"],["910GLEABDGE","Lea Bridge",51.56655,-0.03667,"greater-anglia"],["910GMWRWSTN","Meridian Water",51.6101,-0.0509,"greater-anglia"],["910GNMBRLPK","Northumberland Park",51.60197,-0.05393,"greater-anglia"],["910GPNDRSEN","Ponders End",51.64226,-0.03508,"greater-anglia"],["910GWALHAMX","Waltham Cross",51.68506,-0.02656,"greater-anglia"],["910GALEXNDP","Alexandra Palace",51.59792,-0.12023,"great-northern,thameslink"],["910GBOWESPK","Bowes Park",51.60701,-0.12058,"great-northern"],["910GCRHL","Crews Hill",51.68449,-0.10689,"great-northern"],["910GCUFFLEY","Cuffley",51.70872,-0.10978,"great-northern,thameslink"],["910GDRYP","Drayton Park",51.55277,-0.10551,"great-northern"],["910GENFC","Enfield Chase",51.65325,-0.0907,"great-northern,thameslink"],["910GESSEXRD","Essex Road",51.54071,-0.09628,"great-northern"],["910GGORDONH","Gordon Hill",51.66358,-0.09499,"great-northern,thameslink"],["910GGRPK","Grange Park",51.64261,-0.09736,"great-northern"],["910GHADLYWD","Hadley Wood",51.6685,-0.17617,"great-northern,thameslink"],["910GHRGY","Harringay",51.57736,-0.10514,"great-northern,thameslink"],["910GHRNSY","Hornsey",51.58646,-0.11198,"great-northern"],["910GNBARNET","New Barnet",51.64858,-0.173,"great-northern,thameslink"],["910GNEWSGAT","New Southgate",51.61411,-0.14304,"great-northern,thameslink"],["910GOKLGHPK","Oakleigh Park",51.63768,-0.16621,"great-northern,thameslink"],["910GPALMRSG","Palmers Green",51.61831,-0.11044,"great-northern,thameslink"],["910GPOTRSBR","Potters Bar",51.69707,-0.1926,"great-northern,thameslink"],["910GWNMHILL","Winchmore Hill",51.63394,-0.1009,"great-northern,thameslink"],["910GCBARPAR","Castle Bar Park",51.52293,-0.33155,"great-western-railway"],["910GDRAYGRN","Drayton Green",51.51662,-0.33019,"great-western-railway"],["910GSGFORD","South Greenford",51.53375,-0.3367,"great-western-railway"],["910GALBNYPK","Albany Park",51.43545,0.12574,"southeastern"],["910GBCKNHMH","Beckenham Hill",51.42458,-0.01595,"southeastern,thameslink"],["910GBELNGHM","Bellingham",51.43291,-0.01933,"southeastern,thameslink"],["910GBELVEDR","Belvedere",51.49212,0.15229,"southeastern"],["910GBEXLEY","Bexley",51.44022,0.1479,"southeastern"],["910GBICKLEY","Bickley",51.4001,0.04524,"southeastern,thameslink"],["910GBLKHTH","Blackheath",51.4658,0.00887,"southeastern,thameslink"],["910GBORWGAW","Borough Green & Wrotham",51.29322,0.30624,"southeastern"],["910GBRNHRST","Barnehurst",51.46496,0.15965,"southeastern,thameslink"],["910GBROMLYN","Bromley North",51.40833,0.01699,"southeastern"],["910GBROMLYS","Bromley South",51.39998,0.01734,"southeastern,thameslink"],["910GBXLYHTH","Bexleyheath",51.4635,0.13373,"southeastern,thameslink"],["910GCATFBDG","Catford Bridge",51.44474,-0.02479,"southeastern"],["910GCATFORD","Catford",51.44441,-0.02632,"southeastern,thameslink"],["910GCFPK","Crofton Park",51.45519,-0.0365,"southeastern,thameslink"],["910GCHLSFLD","Chelsfield",51.35626,0.10907,"southeastern"],["910GCHSLHRS","Chislehurst",51.40556,0.05742,"southeastern"],["910GCLOCKHS","Clock House",51.40859,-0.04066,"southeastern"],["910GCRFD","Crayford",51.44828,0.17894,"southeastern"],["910GCRLN","Charlton",51.48681,0.03126,"southeastern,thameslink"],["910GDARTFD","Dartford",51.44737,0.21925,"southeastern,thameslink"],["910GDEPTFD","Deptford",51.47885,-0.02627,"southeastern,thameslink"],["910GDTNG","Dunton Green",51.29649,0.17094,"southeastern"],["910GEBSFDOM","Ebbsfleet International",51.44297,0.32092,"southeastern"],["910GEDPK","Eden Park",51.39009,-0.02635,"southeastern"],["910GELMW","Elmstead Woods",51.41712,0.04427,"southeastern"],["910GELTHAM","Eltham",51.45564,0.05247,"southeastern,thameslink"],["910GERITH","Erith",51.48167,0.17505,"southeastern"],["910GEYNSFD","Eynsford",51.36272,0.20439,"southeastern,thameslink"],["910GFALCNWD","Falconwood",51.45915,0.07931,"southeastern"],["910GFRNNGRD","Farningham Road",51.40167,0.23545,"southeastern"],["910GGNHT","Greenhithe for Bluewater",51.45037,0.28029,"southeastern,thameslink"],["910GGRVPK","Grove Park",51.43086,0.02173,"southeastern"],["910GHAYS","Hayes (Kent)",51.37633,0.01056,"southeastern"],["910GHERNEH","Herne Hill",51.45331,-0.10229,"southeastern,thameslink"],["910GHTHRGRN","Hither Green",51.45202,-0.00094,"southeastern"],["910GKEMSING","Kemsing",51.29719,0.24743,"southeastern"],["910GKENTHOS","Kent House",51.41222,-0.04525,"southeastern"],["910GKIDBROK","Kidbrooke",51.46212,0.0275,"southeastern"],["910GKNCKHLT","Knockholt",51.34579,0.13085,"southeastern"],["910GLBGHJN","Loughborough Junction",51.4663,-0.10218,"southeastern,thameslink"],["910GLDYW","Ladywell",51.45624,-0.01904,"southeastern"],["910GLEEE","Lee",51.44976,0.01349,"southeastern"],["910GLGFD","Longfield",51.39616,0.30036,"southeastern"],["910GLSYDNHM","Lower Sydenham",51.42483,-0.03334,"southeastern"],["910GMAZEH","Maze Hill",51.48262,0.00291,"southeastern,thameslink"],["910GMOTNGHM","Mottingham",51.44022,0.05005,"southeastern"],["910GNBCKNHM","New Beckenham",51.41677,-0.03527,"southeastern"],["910GNRTHFLT","Northfleet",51.44585,0.32433,"southeastern,thameslink"],["910GNUNHEAD","Nunhead",51.46683,-0.05227,"southeastern,thameslink"],["910GNWELTHM","New Eltham",51.43806,0.07053,"southeastern"],["910GORPNGTN","Orpington",51.3733,0.08909,"southeastern,thameslink"],["910GOTFORD","Otford",51.31316,0.19678,"southeastern,thameslink"],["910GPETSWD","Petts Wood",51.38862,0.07448,"southeastern,thameslink"],["910GPLMS","Plumstead",51.4898,0.08426,"southeastern,thameslink"],["910GPNGEE","Penge East",51.41933,-0.05422,"southeastern"],["910GRBRN","Ravensbourne",51.41419,-0.00756,"southeastern,thameslink"],["910GSHRMKT","Shoreham (Kent)",51.33222,0.18889,"southeastern,thameslink"],["910GSHRTLND","Shortlands",51.4058,0.00178,"southeastern,thameslink"],["910GSIDCUP","Sidcup",51.43387,0.10379,"southeastern"],["910GSLADEGN","Slade Green",51.46779,0.19049,"southeastern,thameslink"],["910GSNDP","Sundridge Park",51.41378,0.02145,"southeastern"],["910GSTCR","Stone Crossing",51.45133,0.26377,"southeastern,thameslink"],["910GSTFODOM","Stratford International",51.54483,-0.00878,"southeastern"],["910GSTJOHNS","St Johns",51.46939,-0.02272,"southeastern"],["910GSTMRYC","St Mary Cray",51.39475,0.10638,"southeastern,thameslink"],["910GSVNOAKS","Sevenoaks",51.27687,0.18167,"southeastern,thameslink"],["910GSWLY","Swanley",51.39339,0.16922,"southeastern,thameslink"],["910GSWNSCMB","Swanscombe",51.44907,0.30954,"southeastern,thameslink"],["910GSYDNHMH","Sydenham Hill",51.43271,-0.08034,"southeastern"],["910GWCOMBEP","Westcombe Park",51.4842,0.0184,"southeastern,thameslink"],["910GWDULWCH","West Dulwich",51.44072,-0.09137,"southeastern"],["910GWELLING","Welling",51.4648,0.10169,"southeastern"],["910GWLOE","London Waterloo East",51.50408,-0.1089,"southeastern"],["910GWOLWCDY","Woolwich Dockyard",51.49113,0.05464,"southeastern"],["910GWWICKHM","West Wickham",51.3813,-0.01443,"southeastern"],["910GASHD","Ashtead",51.31787,-0.30757,"southern,south-western-railway"],["910GBANSTED","Banstead",51.32935,-0.21316,"southern"],["910GBATRSPK","Battersea Park",51.47696,-0.14753,"southern"],["910GBELM","Belmont",51.34381,-0.19886,"southern"],["910GCATERHM","Caterham",51.28214,-0.07831,"southern"],["910GCHEAM","Cheam",51.35548,-0.21417,"southern"],["910GCHSD","Chipstead",51.30928,-0.1695,"southern"],["910GCOLSDNS","Coulsdon South",51.31584,-0.13789,"southern,thameslink"],["910GCOLSTWN","Coulsdon Town",51.32204,-0.13446,"southern"],["910GCRSHLTB","Carshalton Beeches",51.35741,-0.1698,"southern"],["910GCRSHLTN","Carshalton",51.36845,-0.16637,"southern,thameslink"],["910GEDULWCH","East Dulwich",51.46149,-0.08057,"southern"],["910GEPSDNS","Epsom Downs",51.32369,-0.23896,"southern"],["910GEPSM","Epsom",51.33439,-0.26878,"southern,south-western-railway"],["910GESTFLDS","Mitcham Eastfields",51.40774,-0.15465,"southern,thameslink"],["910GEWELLE","Ewell East",51.3453,-0.24153,"southern"],["910GGIPSYH","Gipsy Hill",51.42445,-0.08384,"southern"],["910GHKBG","Hackbridge",51.37787,-0.15391,"southern,thameslink"],["910GKGWD","Kingswood",51.29472,-0.21125,"southern"],["910GKNLY","Kenley",51.32478,-0.10093,"southern"],["910GLETHRHD","Leatherhead",51.29882,-0.33323,"southern,south-western-railway"],["910GMERSTHM","Merstham",51.26415,-0.15023,"southern,thameslink"],["910GNDULWCH","North Dulwich",51.45451,-0.08792,"southern"],["910GNORBURY","Norbury",51.41145,-0.12193,"southern"],["910GPURLEY","Purley",51.33758,-0.11403,"southern,thameslink"],["910GPURLEYO","Purley Oaks",51.34705,-0.09886,"southern"],["910GRDLSDWN","Riddlesdown",51.33249,-0.09939,"southern,thameslink"],["910GREEDHMS","Reedham (Surrey)",51.33112,-0.12342,"southern"],["910GSBRMNDS","South Bermondsey",51.48814,-0.05468,"southern"],["910GSDSD","Sanderstead",51.34828,-0.09368,"southern,thameslink"],["910GSELHRST","Selhurst",51.39193,-0.0883,"southern"],["910GSTRETHM","Streatham",51.42581,-0.13155,"southern,thameslink"],["910GSTRHCOM","Streatham Common",51.41873,-0.13601,"southern"],["910GSTRHILL","Streatham Hill",51.43819,-0.12716,"southern"],["910GSUTTON","Sutton",51.35953,-0.19121,"southern,thameslink"],["910GTADWTH","Tadworth",51.29164,-0.23597,"southern"],["910GTATNHMC","Tattenham Corner",51.30918,-0.24261,"southern"],["910GTHTH","Thornton Heath",51.39878,-0.10031,"southern"],["910GTULSEH","Tulse Hill",51.43986,-0.10508,"southern,thameslink"],["910GUWRLNGH","Upper Warlingham",51.30851,-0.07795,"southern,thameslink"],["910GWADDON","Waddon",51.3674,-0.11734,"southern"],["910GWALNGTN","Wallington",51.36039,-0.15083,"southern"],["910GWANDCMN","Wandsworth Common",51.44618,-0.16339,"southern"],["910GWDMNSTR","Woodmansterne",51.31902,-0.15426,"southern"],["910GWHYTELF","Whyteleafe",51.30996,-0.08115,"southern,thameslink"],["910GWHYTLFS","Whyteleafe South",51.30339,-0.07692,"southern"],["910GWLDNGHM","Woldingham",51.29016,-0.05187,"southern,thameslink"],["910GWNORWOD","West Norwood",51.43175,-0.10383,"southern"],["910GADLESTN","Addlestone",51.37305,-0.48446,"south-western-railway"],["910GASFDMSX","Ashford (Surrey)",51.43651,-0.46807,"south-western-railway"],["910GBARNES","Barnes",51.46709,-0.24216,"south-western-railway"],["910GBNSBDGE","Barnes Bridge",51.47201,-0.25263,"south-western-railway"],["910GBNTFORD","Brentford",51.48755,-0.30965,"south-western-railway"],["910GBOOKHAM","Bookham",51.28874,-0.38402,"south-western-railway"],["910GBRLANDS","Berrylands",51.39905,-0.28071,"south-western-railway"],["910GBYFLANH","Byfleet & New Haw",51.3498,-0.48139,"south-western-railway"],["910GCBHMSDA","Cobham & Stoke d'Abernon",51.3181,-0.38935,"south-western-railway"],["910GCHISWCK","Chiswick",51.48114,-0.26783,"south-western-railway"],["910GCHSSN","Chessington North",51.36404,-0.3007,"south-western-railway"],["910GCHSSS","Chessington South",51.35655,-0.30816,"south-western-railway"],["910GCHTSEY","Chertsey",51.38707,-0.50932,"south-western-railway"],["910GCLANDON","Clandon",51.264,-0.50277,"south-western-railway"],["910GCLYGATE","Claygate",51.36121,-0.34825,"south-western-railway"],["910GEFNGHMJ","Effingham Junction",51.29149,-0.41996,"south-western-railway"],["910GEGHAM","Egham",51.42965,-0.54651,"south-western-railway"],["910GERLFLD","Earlsfield",51.44234,-0.18771,"south-western-railway"],["910GESHER","Esher",51.37989,-0.35334,"south-western-railway"],["910GEWELW","Ewell West",51.35005,-0.25699,"south-western-railway"],["910GFELTHAM","Feltham",51.4479,-0.40984,"south-western-railway"],["910GFULWELL","Fulwell",51.43393,-0.34947,"south-western-railway"],["910GHAMPTON","Hampton",51.41593,-0.37212,"south-western-railway"],["910GHAMWICK","Hampton Wick",51.41452,-0.31249,"south-western-railway"],["910GHCRT","Hampton Court",51.40256,-0.34275,"south-western-railway"],["910GHERSHAM","Hersham",51.37681,-0.38996,"south-western-railway"],["910GHNCHLYW","Hinchley Wood",51.375,-0.34052,"south-western-railway"],["910GHOUNSLW","Hounslow",51.46195,-0.36228,"south-western-railway"],["910GHRSLEY","Horsley",51.27935,-0.43541,"south-western-railway"],["910GISLEWTH","Isleworth",51.47476,-0.33691,"south-western-railway"],["910GKEWBDGE","Kew Bridge",51.48951,-0.28711,"south-western-railway"],["910GKGSTON","Kingston",51.41275,-0.30117,"south-western-railway"],["910GKMPTNPK","Kempton Park",51.42098,-0.40975,"south-western-railway"],["910GMALDENM","Malden Manor",51.38473,-0.26127,"south-western-railway"],["910GMOTSPRP","Motspur Park",51.3952,-0.23953,"south-western-railway"],["910GMRTLKE","Mortlake",51.46809,-0.26711,"south-western-railway"],["910GNEWMLDN","New Malden",51.40407,-0.25594,"south-western-railway"],["910GNRBITON","Norbiton",51.41236,-0.28403,"south-western-railway"],["910GNSHEEN","North Sheen",51.46516,-0.28788,"south-western-railway"],["910GOXSHOTT","Oxshott",51.3364,-0.36242,"south-western-railway"],["910GPUTNEY","Putney",51.4613,-0.21648,"south-western-railway"],["910GQTRDBAT","Queenstown Road (Battersea)",51.47497,-0.14668,"south-western-railway"],["910GRAYNSPK","Raynes Park",51.40917,-0.23015,"south-western-railway"],["910GSHEPRTN","Shepperton",51.39681,-0.44679,"south-western-railway"],["910GSTAINES","Staines",51.43245,-0.50316,"south-western-railway"],["910GSTLEIGH","Stoneleigh",51.3634,-0.24866,"south-western-railway"],["910GSTMGTS","St Margarets",51.45524,-0.3202,"south-western-railway"],["910GSTRWBYH","Strawberry Hill",51.43896,-0.33936,"south-western-railway"],["910GSUNBURY","Sunbury",51.41831,-0.41778,"south-western-railway"],["910GSUNYMDS","Sunnymeads",51.47029,-0.55937,"south-western-railway"],["910GSURBITN","Surbiton",51.39246,-0.30396,"south-western-railway"],["910GSYONLA","Syon Lane",51.48179,-0.32484,"south-western-railway"],["910GTDITTON","Thames Ditton",51.3891,-0.33915,"south-western-railway"],["910GTEDNGTN","Teddington",51.42448,-0.33271,"south-western-railway"],["910GTOLWTH","Tolworth",51.37686,-0.27946,"south-western-railway"],["910GTWCKNHM","Twickenham",51.45003,-0.33039,"south-western-railway"],["910GUHALIFD","Upper Halliford",51.41307,-0.43091,"south-western-railway"],["910GWBYFLET","West Byfleet",51.33923,-0.50548,"south-western-railway"],["910GWDWTOWN","Wandsworth Town",51.46105,-0.18812,"south-western-railway"],["910GWEYBDGB","Weybridge",51.36177,-0.45774,"south-western-railway"],["910GWHTTON","Whitton",51.44961,-0.35768,"south-western-railway"],["910GWOKING","Woking",51.31847,-0.55696,"south-western-railway"],["910GWONT","Walton-on-Thames",51.37293,-0.41463,"south-western-railway"],["910GWRCSTRP","Worcester Park",51.38125,-0.24517,"south-western-railway"],["910GWRYSBRY","Wraysbury",51.45771,-0.54192,"south-western-railway"],["910GBATABAL","Bat & Ball",51.28976,0.19423,"thameslink"],["910GBRENTX","Brent Cross West",51.56843,-0.22549,"thameslink"],["910GCRKLWD","Cricklewood",51.55845,-0.21268,"thameslink"],["910GCTMSLNK","City Thameslink",51.51394,-0.10359,"thameslink"],["910GELTR","Elstree & Borehamwood",51.65307,-0.28008,"thameslink"],["910GHDON","Hendon",51.58007,-0.23867,"thameslink"],["910GHYDNSRD","Haydons Road",51.42545,-0.18882,"thameslink"],["910GMLHB","Mill Hill Broadway",51.61309,-0.24924,"thameslink"],["910GMORDENS","Morden South",51.39612,-0.19946,"thameslink"],["910GRADLETT","Radlett",51.68519,-0.31724,"thameslink"],["910GSHLIER","St Helier",51.3899,-0.19877,"thameslink"],["910GSMERTON","South Merton",51.40299,-0.20516,"thameslink"],["910GSUTTONC","Sutton Common",51.37489,-0.19634,"thameslink"],["910GTOOTING","Tooting",51.41985,-0.16128,"thameslink"],["910GWIMLCHS","Wimbledon Chase",51.40956,-0.21403,"thameslink"],["910GWSUTTON","West Sutton",51.36585,-0.20517,"thameslink"],["910GBCWD","Bricket Wood",51.70543,-0.35912,"west-midlands-trains"],["910GGRSTH","Garston (Herts)",51.68662,-0.38174,"west-midlands-trains"],["910GHOWWOOD","How Wood (Herts)",51.71774,-0.34467,"west-midlands-trains"],["910GKLGL","Kings Langley",51.70636,-0.43842,"west-midlands-trains"],["910GWATFDN","Watford North",51.6757,-0.38993,"west-midlands-trains"]];
+</script>
+
+<script id="core">
+/* ---------- Core planner: no DOM in this block ---------- */
+const TFL='https://api.tfl.gov.uk', OSRM='https://routing.openstreetmap.de/routed-bike';
+const MODES='tube,dlr,overground,elizabeth-line,national-rail,bus,tram,walking';
+const RAIL=['tube','dlr','overground','elizabeth-line','national-rail','tram'];
+const COLORS={bakerloo:'#B36305',central:'#E32017',circle:'#FFD300',district:'#00782A','hammersmith-city':'#F3A9BB',
+  jubilee:'#A0A5A9',metropolitan:'#9B0056',northern:'#3A3A3A',piccadilly:'#003688',victoria:'#0098D4','waterloo-city':'#95CDBA',
+  dlr:'#00A4A7',elizabeth:'#6950A1',liberty:'#5D6061',lioness:'#FAA61A',mildmay:'#0077AD',suffragette:'#5BBD72',weaver:'#823A62',
+  windrush:'#ED1B00',tram:'#84B817',bus:'#DC241F','national-rail':'#7A4B9A',walking:'#8A9384',bike:'#8FE31F'};
+
+function limiter(n){let active=0;const q=[];
+  const next=()=>{if(active>=n||!q.length)return;active++;const [f,res,rej]=q.shift();
+    f().then(res,rej).finally(()=>{active--;next()})};
+  return f=>new Promise((res,rej)=>{q.push([f,res,rej]);next()})}
+const tflQueue=limiter(4);
+
+async function getJSON(url){
+  let r;
+  try{r=await fetch(url)}
+  catch(e){throw new Error('Could not reach '+new URL(url).host+'. If you are looking at this inside the Claude app preview, that preview blocks outside services: download the file and open it in Safari or Chrome. Otherwise check your connection, or wait a minute in case TfL is rate-limiting.')}
+  if(r.status===404) return null;
+  if(r.status===429) throw new Error('TfL is rate-limiting requests. Wait a minute, or add a TfL app key under Riding assumptions.');
+  if(!r.ok) throw new Error('Request failed ('+r.status+') for '+new URL(url).host);
+  return r.json();
+}
+const crow=(a,b)=>{const R=6371000,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lon-a.lon)*t;
+  const h=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const shortName=s=>(s||'').replace(/ (Underground|Rail|DLR|Tram)? ?Station$/i,'').replace(/ \(London\)$/,'');
+const ll=p=>p.lat.toFixed(5)+','+p.lon.toFixed(5), lonlat=p=>p.lon.toFixed(5)+','+p.lat.toFixed(5);
+
+/* Times are "naive London" milliseconds: wall-clock digits stored as if UTC, so no timezone maths is needed. */
+const parseNaive=s=>{const m=/(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(s);return Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])};
+function londonNow(){const p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+  .formatToParts(new Date()).forEach(x=>p[x.type]=+x.value);return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)}
+const pad=n=>String(n).padStart(2,'0');
+const hhmm=t=>{const d=new Date(t);return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())};
+const MIN=60000;
+
+async function tflJourney(from,to,depart,key){
+  const d=new Date(depart);
+  const q='?mode='+MODES+'&timeIs=Departing&journeyPreference=LeastTime&date='+d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())
+    +'&time='+pad(d.getUTCHours())+pad(d.getUTCMinutes())+(key?'&app_key='+encodeURIComponent(key):'');
+  const id=p=>p.id||ll(p);
+  const data=await tflQueue(()=>getJSON(TFL+'/Journey/JourneyResults/'+id(from)+'/to/'+id(to)+q));
+  if(!data||!data.journeys||!data.journeys.length) return null;
+  const j=data.journeys.reduce((a,b)=>parseNaive(b.arrivalDateTime)<parseNaive(a.arrivalDateTime)?b:a);
+  return {start:parseNaive(j.startDateTime),arrive:parseNaive(j.arrivalDateTime),fare:j.fare&&j.fare.totalCost!=null?j.fare.totalCost:null,legs:j.legs.map(l=>{
+    const line=(l.routeOptions&&l.routeOptions[0]&&l.routeOptions[0].lineIdentifier)||{};
+    let path=null;try{path=JSON.parse(l.path.lineString)}catch(e){}
+    const mode=l.mode.id;
+    return {type:mode,line:line.id||mode,lineName:line.name||'',label:l.instruction.summary,mins:l.duration,
+      from:shortName(l.departurePoint.commonName),to:shortName(l.arrivalPoint.commonName),
+      start:parseNaive(l.departureTime),end:parseNaive(l.arrivalTime),color:COLORS[line.id]||COLORS[mode]||'#666',path};
+  })};
+}
+
+/* STATIONS is the bundled list: [id, name, lat, lon, "line,line"]. TfL's own radius search is too slow for riding distances. */
+function stationsNear(p,radius){
+  return STATIONS.map(s=>({id:s[0],name:s[1],lat:s[2],lon:s[3],lines:s[4].split(',')}))
+    .map(s=>({...s,crow:crow(p,s)})).filter(s=>s.crow<=radius).sort((a,b)=>a.crow-b.crow).slice(0,70);
+}
+
+/* Bike distances (metres) between one point and many. toPoint=true measures stations -> point. */
+async function bikeDistances(point,list,toPoint){
+  if(!list.length) return [];
+  try{
+    const coords=[point,...list].map(lonlat).join(';');
+    const d=await getJSON(OSRM+'/table/v1/driving/'+coords+'?'+(toPoint?'destinations=0':'sources=0')+'&annotations=distance');
+    if(d.code!=='Ok') throw 0;
+    return list.map((_,i)=>toPoint?d.distances[i+1][0]:d.distances[0][i+1]);
+  }catch(e){return list.map(s=>crow(point,s)*1.3)}
+}
+async function bikeRoute(a,b){
+  try{
+    const d=await getJSON(OSRM+'/route/v1/driving/'+lonlat(a)+';'+lonlat(b)+'?overview=full&geometries=geojson');
+    const r=d.routes[0];return {metres:r.distance,path:r.geometry.coordinates.map(c=>[c[1],c[0]])};
+  }catch(e){return {metres:crow(a,b)*1.3,path:[[a.lat,a.lon],[b.lat,b.lon]],rough:true}}
+}
+
+/* Choose stations worth riding to: for each line nearby, the station with the best ride + onward estimate. */
+function walkableLines(stations,metres){const w=new Set();
+  stations.forEach((s,i)=>{if(metres[i]!=null&&metres[i]<=900)s.lines.forEach(l=>w.add(l))});return w}
+function pickStations(stations,metres,other,cfg,k){
+  const ride=m=>m/1000/cfg.speed*60;
+  /* Lines you can already walk to at this end. Riding to (or getting off early at) another stop on the same line
+     is not a real alternative: you would just walk to the near station, or stay on the train. */
+  const walkLines=walkableLines(stations,metres);
+  const scored=stations.map((s,i)=>({...s,metres:metres[i],ride:ride(metres[i]),lines:s.lines.filter(l=>!walkLines.has(l))}))
+    .filter(s=>s.metres!=null&&s.metres>900&&s.lines.length&&s.ride<=cfg.maxRide)
+    .map(s=>({...s,score:s.ride+crow(s,other)/1000/30*60}));
+  const best=new Map();
+  for(const s of scored) for(const l of s.lines){const b=best.get(l);if(!b||s.score<b.score)best.set(l,s)}
+  const picks=new Map();
+  [...best.values()].sort((a,b)=>a.score-b.score).forEach(s=>{if(picks.size<k)picks.set(s.id,s)});
+  return [...picks.values()];
+}
+
+/* Lime prices in London, in pence, as published in autumn 2026. Lime changes these: check the app and edit under Riding assumptions.
+   Pay as you go: 100 unlock + 33 a minute. LimePass: prepaid minutes, no unlock fee (9.25 a minute on the 400-minute bundle).
+   LimePrime (6.99 pounds a month, not counted per ride): 100 up to 5 minutes, 170 up to 20, then a per-minute rate. */
+function limeCost(mins,cfg){
+  const plan=cfg.plan||'prime';
+  if(plan==='payg') return 100+33*mins;
+  if(plan==='pass') return Math.round((cfg.passRate==null?9.25:cfg.passRate)*mins);
+  return mins<=5?100:mins<=20?170:Math.round(170+(cfg.primeOver==null?20:cfg.primeOver)*(mins-20));
+}
+function bikeLeg(a,b,metres,cfg,start,geom){
+  const rideMins=Math.max(1,Math.round(metres/1000/cfg.speed*60)), mins=rideMins+cfg.unlock+cfg.park;
+  return {type:'bike',rideMins,cost:limeCost(rideMins,cfg),line:'bike',label:'Lime from '+a.name+' to '+b.name,mins,km:metres/1000,from:a.name,to:b.name,
+    start,end:start+mins*MIN,color:COLORS.bike,path:geom||null,a,b};
+}
+function linesOf(legs){const n=legs.filter(l=>l.type!=='walking'&&l.type!=='bike').map(l=>l.type==='bus'?'bus '+l.lineName:(l.lineName||l.type));
+  return n.length?[...new Set(n)].join(' + '):'walk'}
+const CHANGE_PENALTY=3; /* ranking minutes per change between trains or buses */
+function option(kind,title,depart,legs,fare){
+  const arrive=legs[legs.length-1].end, total=Math.round((arrive-depart)/MIN);
+  const changes=Math.max(0,legs.filter(l=>l.type!=='walking'&&l.type!=='bike').length-1);
+  const lime=legs.filter(l=>l.type==='bike').reduce((a,l)=>a+l.cost,0);
+  /* fare is TfL's adult pay-as-you-go total in pence, or null when TfL gave none */
+  return {kind,title,depart,arrive,total,changes,score:total+CHANGE_PENALTY*changes,legs,fare,lime,cost:fare==null?null:fare+lime,
+    bikeMins:legs.filter(l=>l.type==='bike').reduce((a,l)=>a+l.mins,0),
+    key:kind+'|'+legs.map(l=>l.line+l.from+l.to).join('>')};
+}
+
+async function plan(origin,dest,depart,cfg,progress=()=>{}){
+  const key=cfg.key, K=cfg.candidates||5, ACC=(cfg.access==null?2:cfg.access)*MIN, MAXC=cfg.maxChanges==null?2:cfg.maxChanges;
+  let limited=0,failed=0; /* station checks TfL refused or that errored: reported, never hidden */
+  const tryJ=(a,b,t)=>tflJourney(a,b,t,key).catch(e=>{/rate-limiting|Could not reach/.test(e.message)?limited++:failed++;return null});
+  const radius=Math.min(4500,Math.max(1200,cfg.speed*1000/60*cfg.maxRide));
+  progress('Asking TfL and measuring rides to nearby stations');
+  const [pt,whole,sO,sD]=await Promise.all([
+    tflJourney(origin,dest,depart,key), bikeRoute(origin,dest),
+    stationsNear(origin,radius), stationsNear(dest,radius)]);
+  const [mO,mD]=await Promise.all([bikeDistances(origin,sO,false),bikeDistances(dest,sD,true)]);
+  const cO=pickStations(sO,mO,dest,cfg,K), cD=pickStations(sD,mD,origin,cfg,K);
+  const wO=walkableLines(sO,mO), wD=walkableLines(sD,mD);
+  /* A ride that only swaps stops on a line you could walk to: boarding it after riding, or leaving it early to ride. */
+  const pointless=o=>{const L=o.legs, t=L.filter(x=>x.type!=='walking'&&x.type!=='bike');if(!t.length)return true;
+    return (L[0].type==='bike'&&wO.has(t[0].line))||(L[L.length-1].type==='bike'&&wD.has(t[t.length-1].line))};
+  const opts=[];
+  if(pt) opts.push(option('pt','Public transport only',depart,pt.legs,pt.fare));
+  if(cfg.wholeWay!==false) opts.push(option('bike','Lime the whole way',depart,[bikeLeg(origin,dest,whole.metres,cfg,depart,whole.rough?null:whole.path)],0));
+
+  progress('Timing '+(cO.length+cD.length)+' ride-and-train combinations');
+  const first=await Promise.all(cO.map(async s=>{
+    const b=bikeLeg(origin,s,s.metres,cfg,depart), j=await tryJ(s,dest,b.end+ACC);
+    return j&&{s,opt:option('bike-pt','Lime to '+s.name+', then '+linesOf(j.legs),depart,[b,...j.legs],j.fare)};
+  }));
+  const last=await Promise.all(cD.map(async s=>{
+    const j=await tryJ(origin,s,depart); if(!j) return null;
+    const b=bikeLeg(s,dest,s.metres,cfg,j.arrive+ACC);
+    return {s,opt:option('pt-bike',linesOf(j.legs)+' to '+s.name+', then Lime',depart,[...j.legs,b],j.fare)};
+  }));
+  const top=a=>a.filter(x=>x&&x.opt.changes<=MAXC).sort((x,y)=>x.opt.score-y.opt.score);
+  const f=top(first), l=top(last);
+  opts.push(...f.map(x=>x.opt),...l.map(x=>x.opt));
+
+  if(cfg.bothEnds!==false&&f.length&&l.length){
+    progress('Trying a Lime at both ends');
+    const pairs=[];
+    for(const a of f.slice(0,2)) for(const b of l.slice(0,2)) if(a.s.id!==b.s.id&&crow(a.s,b.s)>800) pairs.push([a.s,b.s]);
+    const both=await Promise.all(pairs.map(async([a,b])=>{
+      const b1=bikeLeg(origin,a,a.metres,cfg,depart), j=await tryJ(a,b,b1.end+ACC); if(!j) return null;
+      return option('bike-pt-bike','Lime to '+a.name+', '+linesOf(j.legs)+' to '+b.name+', then Lime',depart,[b1,...j.legs,bikeLeg(b,dest,b.metres,cfg,j.arrive+ACC)],j.fare);
+    }));
+    opts.push(...both.filter(Boolean));
+  }
+  /* Drop station options whose transit part is only walking: that's the whole-way ride or a walk in disguise. */
+  const seen=new Set();
+  const out=opts.filter(o=>{
+    if(o.kind!=='pt'&&o.kind!=='bike'&&(pointless(o)||o.changes>MAXC)) return false;
+    if(seen.has(o.key)) return false; seen.add(o.key); return true;
+  }).sort((a,b)=>a.score-b.score||a.total-b.total||a.bikeMins-b.bikeMins);
+  return {options:out,ptTotal:pt?Math.round((pt.arrive-depart)/MIN):null,limited,failed,checked:cO.length+cD.length};
+}
+</script>
+
+<script>
+/* ---------- Page: inputs, results list, map ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('limeline.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('limeline.'+k,JSON.stringify(v))}catch(e){}}};
+const DEFAULTS={speed:17,maxRide:15,unlock:2,park:2,access:2,maxChanges:2,plan:'prime',passRate:9.25,primeOver:20,key:''};
+const EXAMPLE={from:{name:'Columbia Road Flower Market',lat:51.5296,lon:-0.0699},to:{name:'Battersea Power Station',lat:51.4816,lon:-0.1447}};
+const LONDON='-0.56,51.26,0.34,51.72';
+const places={from:null,to:null};
+
+/* settings */
+const cfg=Object.assign({},DEFAULTS,store.get('cfg',{}));
+for(const k of Object.keys(DEFAULTS)){$(k).value=cfg[k];$(k).addEventListener('change',()=>{
+  if(k==='key'||k==='plan')cfg[k]=$(k).value.trim();else{const v=parseFloat($(k).value);cfg[k]=Number.isFinite(v)&&v>=(k==='speed'||k==='maxRide'?1:0)?v:DEFAULTS[k];$(k).value=cfg[k]}store.set('cfg',cfg)})}
+
+/* map */
+const map=L.map('map',{zoomControl:true}).setView([51.509,-0.1],12);
+/* OpenStreetMap's tile servers refuse pages opened straight from a file (no Referer), so use Esri tiles there and OSM once hosted. */
+if(location.protocol==='file:') L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,
+  attribution:'Tiles &copy; Esri and its data providers'}).addTo(map);
+else L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+
+async function draw(opt){
+  layer.clearLayers();const bounds=[];
+  const dot=(pt,label,big)=>L.circleMarker(pt,{radius:big?7:5,color:'#0A3D22',weight:2,fillColor:big?'#8FE31F':'#fff',fillOpacity:1}).bindTooltip(esc(label)).addTo(layer);
+  for(const leg of opt.legs){
+    if(leg.type==='bike'&&!leg.path){const r=await bikeRoute(leg.a,leg.b);leg.path=r.path;if(current!==opt)return}
+    const path=leg.path&&leg.path.length?leg.path:null;if(!path)continue;
+    if(leg.type==='bike'){L.polyline(path,{color:'#0A3D22',weight:8,opacity:.9}).addTo(layer);L.polyline(path,{color:'#8FE31F',weight:4}).addTo(layer)}
+    else L.polyline(path,{color:leg.color,weight:leg.type==='walking'?4:6,dashArray:leg.type==='walking'?'2 8':null,opacity:.95}).addTo(layer);
+    bounds.push(...path);
+    if(leg!==opt.legs[0]) dot(path[0],leg.from,false);
+  }
+  if(!bounds.length)return;
+  dot(bounds[0],'Start: '+opt.legs[0].from,true);dot(bounds[bounds.length-1],'End: '+opt.legs[opt.legs.length-1].to,true);
+  map.fitBounds(bounds,{padding:[40,40]});
+}
+
+/* results */
+let current=null,shown=[];
+function render(res){
+  /* keep the list varied: the baseline, the whole-way ride, and the best three of each mixed kind */
+  const per={};shown=res.options.filter(o=>o.kind==='pt'||o.kind==='bike'||(per[o.kind]=(per[o.kind]||0)+1)<=2).slice(0,8);
+  const fastest=shown.reduce((a,b)=>b.total<a.total?b:a);
+  const money=p=>'£'+(p/100).toFixed(2), priced=shown.filter(o=>o.cost!=null), cheapest=priced.length>1?priced.reduce((a,b)=>b.cost<a.cost?b:a):null;
+  $('results').innerHTML=shown.map((o,i)=>{
+    const diff=res.ptTotal!=null&&o.kind!=='pt'?res.ptTotal-o.total:0;
+    const segs=[];let t=o.depart;
+    for(const l of o.legs){if(l.start-t>=2*MIN)segs.push('<i class="wait" style="flex:'+Math.round((l.start-t)/MIN)+'" title="Wait '+Math.round((l.start-t)/MIN)+' min"></i>');
+      segs.push('<i style="flex:'+Math.max(1,l.mins)+';background:'+l.color+'" title="'+esc(l.label)+', '+l.mins+' min"></i>');t=l.end}
+    return '<li class="opt" tabindex="0" data-i="'+i+'"><h2>'+esc(o.title)+'</h2>'
+      +'<div class="mins">'+o.total+'<small>min, arrive '+hhmm(o.arrive)+'</small></div>'
+      +'<div class="meta">'+(o===fastest?'<span class="pill">Fastest</span>':'')+(o===cheapest?'<span class="pill cheap">Cheapest</span>':'')
+      +(diff>0?'<span class="faster">'+diff+' min faster than public transport alone</span>':diff<0?(-diff)+' min slower than public transport alone':o.kind==='pt'?'The baseline, no bike':'Same time as public transport alone')
+      +(o.bikeMins?' · '+o.bikeMins+' min on Lime':'')+(o.kind==='bike'?'':' · '+(o.changes?o.changes+(o.changes>1?' changes':' change'):'no changes'))+'</div>'
+      +'<div class="meta cost">'+(o.cost==null?'Lime '+money(o.lime)+', TfL fare not available':'<b>'+money(o.cost)+'</b>'+(o.fare&&o.lime?' ('+money(o.fare)+' TfL + '+money(o.lime)+' Lime)':o.lime?' Lime':o.fare?' TfL fare':''))+'</div>'
+      +'<div class="bar">'+segs.join('')+'</div>'
+      +'<ol class="legs">'+o.legs.map(l=>'<li><b style="background:'+l.color+'"></b><span>'+esc(l.type==='bike'?'Lime to '+l.to+' ('+l.km.toFixed(1)+' km, incl. unlock and parking)':l.label)+'</span><span>'+hhmm(l.start)+' · '+l.mins+' min'+(l.type==='bike'?' · '+money(l.cost):'')+'</span></li>').join('')+'</ol></li>';
+  }).join('');
+  select(0);
+}
+function select(i){current=shown[i];
+  [...$('results').children].forEach((li,n)=>li.setAttribute('aria-current',n===i));
+  draw(current).catch(()=>{});}
+$('results').addEventListener('click',e=>{const li=e.target.closest('.opt');if(li)select(+li.dataset.i)});
+$('results').addEventListener('keydown',e=>{const li=e.target.closest('.opt');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(+li.dataset.i)}});
+
+/* place search */
+async function suggest(q){
+  const ql=q.toLowerCase();
+  const out=STATIONS.filter(s=>s[1].toLowerCase().includes(ql)).sort((a,b)=>(b[1].toLowerCase().startsWith(ql))-(a[1].toLowerCase().startsWith(ql))||a[1].length-b[1].length)
+    .slice(0,4).map(s=>({name:s[1],sub:'Station',lat:s[2],lon:s[3]}));
+  const ph=await fetch('https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=5&lang=en&bbox='+LONDON).then(r=>r.ok?r.json():null).catch(()=>null);
+  for(const f of (ph&&ph.features)||[]){const p=f.properties,c=f.geometry.coordinates;
+    const name=p.name||[p.housenumber,p.street].filter(Boolean).join(' ');if(!name)continue;
+    out.push({name,sub:[p.street&&p.name?p.street:'',p.district||p.city,p.postcode].filter(Boolean).join(', '),lat:c[1],lon:c[0]})}
+  return out;
+}
+async function resolve(text){
+  text=text.trim();
+  if(/^[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}$/i.test(text)){
+    const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(text)).then(r=>r.ok?r.json():null).catch(()=>null);
+    if(r&&r.result) return {name:r.result.postcode,lat:r.result.latitude,lon:r.result.longitude};
+  }
+  const s=await suggest(text); if(s.length) return s[0];
+  const n=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&bounded=1&viewbox=-0.56,51.72,0.34,51.26&q='+encodeURIComponent(text)).then(r=>r.ok?r.json():[]).catch(()=>[]);
+  if(n.length) return {name:n[0].name||text,lat:+n[0].lat,lon:+n[0].lon};
+  throw new Error('Could not find "'+text+'" in London. Try a postcode or a station name.');
+}
+function wire(which){
+  const input=$(which),list=$(which+'-sugg');let timer,items=[],active=-1,seq=0;
+  const close=()=>{list.innerHTML='';items=[];active=-1};
+  const pick=i=>{places[which]=items[i];input.value=items[i].name;close()};
+  const paint=()=>{list.innerHTML=items.map((s,i)=>'<li role="option" data-i="'+i+'" aria-selected="'+(i===active)+'">'+esc(s.name)+'<small>'+esc(s.sub||'')+'</small></li>').join('')};
+  input.addEventListener('input',()=>{places[which]=null;clearTimeout(timer);const q=input.value.trim();if(q.length<3)return close();
+    timer=setTimeout(async()=>{const mine=++seq;const r=await suggest(q).catch(()=>[]);if(mine!==seq)return;items=r;active=-1;paint()},280)});
+  input.addEventListener('keydown',e=>{if(!items.length)return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;paint()}
+    else if(e.key==='Enter'&&active>=0){e.preventDefault();pick(active)}
+    else if(e.key==='Escape')close()});
+  list.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();pick(+li.dataset.i)}});
+  input.addEventListener('blur',()=>setTimeout(close,150));
+}
+wire('from');wire('to');
+
+$('swap').addEventListener('click',()=>{[places.from,places.to]=[places.to,places.from];const v=$('from').value;$('from').value=$('to').value;$('to').value=v});
+$('locate').addEventListener('click',()=>{
+  if(!navigator.geolocation) return say('This browser cannot share your location.',true);
+  say('Finding you');
+  navigator.geolocation.getCurrentPosition(p=>{places.from={name:'My location',lat:p.coords.latitude,lon:p.coords.longitude};$('from').value='My location';say('')},
+    ()=>say('Location was not shared. Type a place instead.',true),{enableHighAccuracy:true,timeout:10000});
+});
+
+function say(msg,err){$('status').textContent=msg;$('status').className=err?'err':''}
+async function run(){
+  $('go').disabled=true;$('results').innerHTML='';layer.clearLayers();
+  try{
+    say('Looking up places');
+    for(const w of ['from','to']) if(!places[w]) places[w]=await resolve($(w).value);
+    store.set('last',places);
+    const depart=londonNow();
+    const res=await plan(places.from,places.to,depart,cfg,m=>say(m));
+    if(!res.options.length) throw new Error('No routes found between those places.');
+    const best=res.options.reduce((a,b)=>b.total<a.total?b:a);
+    say('Leaving '+hhmm(depart)+'. '+(best.kind==='pt'?'Public transport alone is quickest here.':
+      res.ptTotal!=null?'A Lime saves '+Math.max(0,res.ptTotal-best.total)+' min on the best public transport route.':'Fastest route found.'));
+    if(res.limited||res.failed) say($('status').textContent+' Warning: '+(res.limited+res.failed)+' station checks did not get an answer from TfL'
+      +(res.limited?' (rate limit reached)':'')+', so some ride-and-train routes are missing. Wait a minute and search again, or add a TfL app key under Riding assumptions.',true);
+    else if(!res.checked) say($('status').textContent+' No stations within your longest ride of either end, so there are no ride-and-train routes to compare.');
+    render(res);
+  }catch(e){say(e.message||'Something went wrong. Try again.',true)}
+  finally{$('go').disabled=false}
+}
+$('plan').addEventListener('submit',e=>{e.preventDefault();run()});
+
+/* open with the last places, or a marked example, filled in; searching waits for a tap to save TfL requests */
+const last=store.get('last',null);
+const start=last&&last.from&&last.to?last:EXAMPLE;
+places.from=start.from;places.to=start.to;$('from').value=start.from.name;$('to').value=start.to.name;
+</script>
+</body>
+</html>
