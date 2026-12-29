@@ -37,3 +37,7 @@ Never put the key in the source code.
 
 Places are sent to the Worker in request bodies, so they are not in its request logs, and tracing is off because traces would
 record them. The last trip is kept in the browser, except when it uses the device's location.
+
+## Old address
+
+GitHub Pages serves `docs/`, which only redirects https://joshloyd96-code.github.io/LimeLine/ to the live site.
