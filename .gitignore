@@ -1,0 +1,9 @@
+node_modules
+dist
+.cloudflare
+.wrangler
+.env*
+.dev.vars*
+!.env.example
+.DS_Store
+.claude
